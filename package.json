@@ -21,7 +21,7 @@
     "lucide-react": "^1.59.0",
     "mongodb": "^7.7.0",
     "mongoose": "^9.11.2",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "next-cloudinary": "^6.19.3",
     "qs": "^6.16.1",
     "react": "19.3.0",
@@ -42,7 +42,7 @@
     "@types/react-dom": "^19",
     "autoprefixer": "^10.6.1",
     "eslint": "^9",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "16.4.6",
     "postcss": "^8.5.31",
     "tailwindcss": "^4.3.3",
     "typescript": "^5"
