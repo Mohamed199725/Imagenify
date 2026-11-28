@@ -163,6 +163,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
         ...prevState,
         remove: {
           ...transformationTypes.remove.config.remove,
+          ...transformationConfig?.remove,
           ...prevState?.remove,
           prompt: value,
         },
@@ -172,6 +173,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
         ...prevState,
         recolor: {
           ...transformationTypes.recolor.config.recolor,
+          ...transformationConfig?.recolor,
           ...prevState?.recolor,
           [fieldName === "prompt" ? "prompt" : "to"]: value,
         },
@@ -181,7 +183,18 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
     return onChangeField(value)
   }
 
+  const canApplyTransformation =
+    Boolean(image?.publicId) &&
+    newTransformation !== null &&
+    (type !== "recolor" ||
+      Boolean(
+        newTransformation.recolor?.prompt?.trim() &&
+        newTransformation.recolor.to?.trim()
+      ))
+
   const onTransformHandler = async () => {
+    if (!canApplyTransformation || !newTransformation) return
+
     setTransformationError(null)
     setIsTransforming(true)
 
@@ -284,6 +297,12 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
                 )}
               />
             )}
+
+            {type === 'recolor' && (
+              <p className="text-sm text-gray-500">
+                Enter the object to recolor and its replacement color before applying.
+              </p>
+            )}
           </div>
         )}
 
@@ -323,7 +342,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
           <Button 
             type="button"
             className="submit-button capitalize"
-            disabled={isTransforming || newTransformation === null}
+            disabled={isTransforming || !canApplyTransformation}
             onClick={onTransformHandler}
           >
             {isTransforming ? 'Transforming...' : 'Apply Transformation'}
