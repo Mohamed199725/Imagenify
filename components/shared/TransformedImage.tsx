@@ -41,10 +41,13 @@ const TransformationPreview = ({
     const loadPreview = async () => {
       try {
         while (active) {
-          const response = await fetch(url, { signal: controller.signal })
+          const response = await fetch(url, {
+            signal: controller.signal,
+            cache: "no-store",
+          })
 
           if (response.status === 423) {
-            await response.body?.cancel()
+            void response.body?.cancel().catch(() => undefined)
             await new Promise((resolve) =>
               setTimeout(resolve, TRANSFORMATION_POLL_INTERVAL_MS)
             )
