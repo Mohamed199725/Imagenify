@@ -25,8 +25,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { aspectRatioOptions, creditFee, defaultValues, transformationTypes } from "@/constants"
 import { CustomField } from "./CustomField"
-import { useEffect, useState, useTransition } from "react"
-import { AspectRatioKey, debounce, deepMergeObjects } from "@/lib/utils"
+import { useState, useTransition } from "react"
+import { AspectRatioKey, deepMergeObjects } from "@/lib/utils"
 import MediaUploader from "./MediaUploader"
 import TransformedImage from "./TransformedImage"
 import { updateCredits } from "@/lib/actions/user.actions"
@@ -34,6 +34,7 @@ import { getCldImageUrl } from "next-cloudinary"
 import { addImage, updateImage } from "@/lib/actions/image.actions"
 import { useRouter } from "next/navigation"
 import { InsufficientCreditsModal } from "./InsufficientCreditsModal"
+import type { IImage } from "@/lib/database/models/image.model"
  
 export const formSchema = z.object({
   title: z.string(),
@@ -46,7 +47,11 @@ export const formSchema = z.object({
 const TransformationForm = ({ action, data = null, userId, type, creditBalance, config = null }: TransformationFormProps) => {
   const transformationType = transformationTypes[type];
   const [image, setImage] = useState(data)
-  const [newTransformation, setNewTransformation] = useState<Transformations | null>(null);
+  const [newTransformation, setNewTransformation] = useState<Transformations | null>(() =>
+    data && (type === "restore" || type === "removeBackground")
+      ? transformationType.config
+      : null
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTransforming, setIsTransforming] = useState(false);
   const [transformationConfig, setTransformationConfig] = useState(config)
@@ -137,7 +142,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
   const onSelectFieldHandler = (value: string, onChangeField: (value: string) => void) => {
     const imageSize = aspectRatioOptions[value as AspectRatioKey]
 
-    setImage((prevState: any) => ({
+    setImage((prevState: Partial<IImage> | null) => ({
       ...prevState,
       aspectRatio: imageSize.aspectRatio,
       width: imageSize.width,
@@ -149,17 +154,27 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
     return onChangeField(value)
   }
 
-  const onInputChangeHandler = (fieldName: string, value: string, type: string, onChangeField: (value: string) => void) => {
-    debounce(() => {
-      setNewTransformation((prevState: any) => ({
+  const onInputChangeHandler = (fieldName: string, value: string, type: "remove" | "recolor", onChangeField: (value: string) => void) => {
+    if (type === "remove") {
+      setNewTransformation((prevState) => ({
         ...prevState,
-        [type]: {
-          ...prevState?.[type],
-          [fieldName === 'prompt' ? 'prompt' : 'to' ]: value 
-        }
+        remove: {
+          ...transformationTypes.remove.config.remove,
+          ...prevState?.remove,
+          prompt: value,
+        },
       }))
-    }, 1000)();
-      
+    } else {
+      setNewTransformation((prevState) => ({
+        ...prevState,
+        recolor: {
+          ...transformationTypes.recolor.config.recolor,
+          ...prevState?.recolor,
+          [fieldName === "prompt" ? "prompt" : "to"]: value,
+        },
+      }))
+    }
+
     return onChangeField(value)
   }
 
@@ -176,12 +191,6 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
       await updateCredits(userId, creditFee)
     })
   }
-
-  useEffect(() => {
-    if(image && (type === 'restore' || type === 'removeBackground')) {
-      setNewTransformation(transformationType.config)
-    }
-  }, [image, transformationType.config, type])
 
   return (
     <Form {...form}>
@@ -274,7 +283,12 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
             className="flex size-full flex-col"
             render={({ field }) => (
               <MediaUploader 
-                onValueChange={field.onChange}
+                onValueChange={(value) => {
+                  field.onChange(value)
+                  if (type === "restore" || type === "removeBackground") {
+                    setNewTransformation(transformationType.config)
+                  }
+                }}
                 setImage={setImage}
                 publicId={field.value}
                 image={image}
@@ -305,7 +319,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
           <Button 
             type="submit"
             className="submit-button capitalize"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isTransforming}
           >
             {isSubmitting ? 'Submitting...' : 'Save Image'}
           </Button>

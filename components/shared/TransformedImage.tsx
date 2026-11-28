@@ -1,6 +1,6 @@
 "use client"
 
-import { dataUrl, debounce, download, getImageSize } from '@/lib/utils'
+import { dataUrl, download, getImageSize } from '@/lib/utils'
 import { CldImage, getCldImageUrl } from 'next-cloudinary'
 import { PlaceholderValue } from 'next/dist/shared/lib/get-img-props'
 import Image from 'next/image'
@@ -44,6 +44,11 @@ const TransformedImage = ({ image, type, title, transformationConfig, isTransfor
       {image?.publicId && transformationConfig ? (
         <div className="relative">
           <CldImage 
+            key={JSON.stringify({
+              publicId: image.publicId,
+              type,
+              transformationConfig,
+            })}
             width={getImageSize(type, image, "width")}
             height={getImageSize(type, image, "height")}
             src={image?.publicId}
@@ -52,12 +57,7 @@ const TransformedImage = ({ image, type, title, transformationConfig, isTransfor
             placeholder={dataUrl as PlaceholderValue}
             className="transformed-image"
             onLoad={() => {
-              setIsTransforming && setIsTransforming(false);
-            }}
-            onError={() => {
-              debounce(() => {
-                setIsTransforming && setIsTransforming(false);
-              }, 8000)()
+              setIsTransforming?.(false);
             }}
             {...transformationConfig}
           />
