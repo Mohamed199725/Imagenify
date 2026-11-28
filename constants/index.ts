@@ -144,18 +144,18 @@ export const transformationTypes = {
   remove: {
     type: "remove",
     title: "Object Remove",
-    subTitle: "Identify and eliminate objects from images",
+    subTitle: "Remove one specific object while preserving the rest of the image",
     config: {
-      remove: { prompt: "", removeShadow: true, multiple: true },
+      remove: { prompt: "", removeShadow: false, multiple: false },
     },
     icon: "scan.svg",
   },
   recolor: {
     type: "recolor",
     title: "Object Recolor",
-    subTitle: "Identify and recolor objects from the image",
+    subTitle: "Recolor one specific object while preserving the rest of the image",
     config: {
-      recolor: { prompt: "", to: "", multiple: true },
+      recolor: { prompt: "", to: "", multiple: false },
     },
     icon: "filter.svg",
   },

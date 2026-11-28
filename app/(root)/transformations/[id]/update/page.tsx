@@ -6,6 +6,7 @@ import TransformationForm from "@/components/shared/TransformationForm";
 import { transformationTypes } from "@/constants";
 import { getUserById } from "@/lib/actions/user.actions";
 import { getImageById } from "@/lib/actions/image.actions";
+import { normalizeTransformationConfig } from "@/lib/utils";
 
 const Page = async ({ params }: SearchParamProps) => {
   const { id } = await params;
@@ -29,7 +30,10 @@ const Page = async ({ params }: SearchParamProps) => {
           userId={user._id}
           type={image.transformationType as TransformationTypeKey}
           creditBalance={user.creditBalance}
-          config={image.config}
+          config={normalizeTransformationConfig(
+            image.transformationType as TransformationTypeKey,
+            image.config
+          )}
           data={image}
         />
       </section>

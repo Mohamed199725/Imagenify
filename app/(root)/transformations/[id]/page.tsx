@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { transformationTypes } from "@/constants";
 import { getImageById } from "@/lib/actions/image.actions";
 import { getUserById } from "@/lib/actions/user.actions";
+import { normalizeTransformationConfig } from "@/lib/utils";
 
 const ImageDetails = async ({ params }: SearchParamProps) => {
   const { id } = await params;
@@ -97,7 +98,10 @@ const ImageDetails = async ({ params }: SearchParamProps) => {
             image={image}
             type={image.transformationType}
             title={image.title}
-            transformationConfig={image.config}
+            transformationConfig={normalizeTransformationConfig(
+              image.transformationType as TransformationTypeKey,
+              image.config
+            )}
             isTransforming={false}
             hasDownload={true}
           />

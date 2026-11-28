@@ -3,6 +3,7 @@
 import { type ClassValue, clsx } from "clsx";
 import qs from "qs";
 import { twMerge } from "tailwind-merge";
+import { getCldImageUrl, type GetCldImageUrlOptions } from "next-cloudinary";
 
 import { aspectRatioOptions } from "@/constants";
 
@@ -130,6 +131,25 @@ export const download = (url: string, filename: string) => {
     .catch((error) => console.log({ error }));
 };
 
+const maxAiProcessingEdge = 1024;
+
+export const getFastTransformationUrl = (
+  options: GetCldImageUrlOptions
+): string => {
+  const url = getCldImageUrl(options);
+  const uploadPath = "/image/upload/";
+  const uploadPathIndex = url.indexOf(uploadPath);
+
+  if (uploadPathIndex === -1) {
+    throw new Error("Unable to apply the AI processing size limit.");
+  }
+
+  const insertAt = uploadPathIndex + uploadPath.length;
+  const inputLimit = `c_limit,w_${maxAiProcessingEdge},h_${maxAiProcessingEdge}/`;
+
+  return `${url.slice(0, insertAt)}${inputLimit}${url.slice(insertAt)}`;
+};
+
 // DEEP MERGE OBJECTS
 export const deepMergeObjects = (obj1: any, obj2: any) => {
   if(obj2 === null || obj2 === undefined) {
@@ -154,4 +174,32 @@ export const deepMergeObjects = (obj1: any, obj2: any) => {
   }
 
   return output;
+};
+
+export const normalizeTransformationConfig = (
+  type: TransformationTypeKey,
+  config: Transformations
+): Transformations => {
+  if (type === "remove" && config.remove) {
+    return {
+      ...config,
+      remove: {
+        ...config.remove,
+        multiple: false,
+        removeShadow: false,
+      },
+    };
+  }
+
+  if (type === "recolor" && config.recolor) {
+    return {
+      ...config,
+      recolor: {
+        ...config.recolor,
+        multiple: false,
+      },
+    };
+  }
+
+  return config;
 };

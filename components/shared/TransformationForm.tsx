@@ -26,11 +26,10 @@ import { Input } from "@/components/ui/input"
 import { aspectRatioOptions, creditFee, defaultValues, transformationTypes } from "@/constants"
 import { CustomField } from "./CustomField"
 import { useState, useTransition } from "react"
-import { AspectRatioKey, deepMergeObjects } from "@/lib/utils"
+import { AspectRatioKey, deepMergeObjects, getFastTransformationUrl } from "@/lib/utils"
 import MediaUploader from "./MediaUploader"
 import TransformedImage from "./TransformedImage"
 import { updateCredits } from "@/lib/actions/user.actions"
-import { getCldImageUrl } from "next-cloudinary"
 import { addImage, updateImage } from "@/lib/actions/image.actions"
 import { useRouter } from "next/navigation"
 import { InsufficientCreditsModal } from "./InsufficientCreditsModal"
@@ -54,6 +53,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTransforming, setIsTransforming] = useState(false);
+  const [transformationError, setTransformationError] = useState<string | null>(null);
   const [transformationConfig, setTransformationConfig] = useState(config)
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
@@ -77,7 +77,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
     setIsSubmitting(true);
 
     if(data || image) {
-      const transformationUrl = getCldImageUrl({
+      const transformationUrl = getFastTransformationUrl({
         width: image?.width,
         height: image?.height,
         src: image?.publicId,
@@ -140,6 +140,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
   }
 
   const onSelectFieldHandler = (value: string, onChangeField: (value: string) => void) => {
+    setTransformationError(null)
     const imageSize = aspectRatioOptions[value as AspectRatioKey]
 
     setImage((prevState: Partial<IImage> | null) => ({
@@ -155,6 +156,8 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
   }
 
   const onInputChangeHandler = (fieldName: string, value: string, type: "remove" | "recolor", onChangeField: (value: string) => void) => {
+    setTransformationError(null)
+
     if (type === "remove") {
       setNewTransformation((prevState) => ({
         ...prevState,
@@ -179,6 +182,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
   }
 
   const onTransformHandler = async () => {
+    setTransformationError(null)
     setIsTransforming(true)
 
     setTransformationConfig(
@@ -236,13 +240,20 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
               control={form.control}
               name="prompt"
               formLabel={
-                type === 'remove' ? 'Object to remove' : 'Object to recolor'
+                type === 'remove'
+                  ? 'Describe the specific object to remove'
+                  : 'Describe the specific object to recolor'
               }
               className="w-full"
               render={({ field }) => (
                 <Input 
                   value={field.value}
                   className="input-field"
+                  placeholder={
+                    type === "remove"
+                      ? "e.g. the person in the red jacket"
+                      : "e.g. the red jacket"
+                  }
                   onChange={(e) => onInputChangeHandler(
                     'prompt',
                     e.target.value,
@@ -304,6 +315,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
             isTransforming={isTransforming}
             setIsTransforming={setIsTransforming}
             transformationConfig={transformationConfig}
+            onTransformationError={setTransformationError}
           />
         </div>
 
@@ -319,7 +331,7 @@ const TransformationForm = ({ action, data = null, userId, type, creditBalance, 
           <Button 
             type="submit"
             className="submit-button capitalize"
-            disabled={isSubmitting || isTransforming}
+            disabled={isSubmitting || isTransforming || transformationError !== null}
           >
             {isSubmitting ? 'Submitting...' : 'Save Image'}
           </Button>

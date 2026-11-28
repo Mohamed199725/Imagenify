@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { CldImage } from "next-cloudinary";
 
 import {
   Pagination,
@@ -98,12 +97,12 @@ const Card = ({ image }: { image: IImage }) => {
   return (
     <li>
       <Link href={`/transformations/${image._id}`} className="collection-card">
-        <CldImage
-          src={image.publicId}
+        <Image
+          src={image.transformationURL}
           alt={image.title}
           width={image.width}
           height={image.height}
-          {...image.config}
+          unoptimized
           loading="lazy"
           className="h-52 w-full rounded-[10px] object-cover"
           sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 33vw"

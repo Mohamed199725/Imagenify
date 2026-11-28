@@ -1,21 +1,187 @@
 "use client"
 
-import { dataUrl, download, getImageSize } from '@/lib/utils'
-import { CldImage, getCldImageUrl } from 'next-cloudinary'
-import { PlaceholderValue } from 'next/dist/shared/lib/get-img-props'
+import { download, getFastTransformationUrl, getImageSize } from '@/lib/utils'
 import Image from 'next/image'
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 
-const TransformedImage = ({ image, type, title, transformationConfig, isTransforming, setIsTransforming, hasDownload = false }: TransformedImageProps) => {
+const TRANSFORMATION_POLL_INTERVAL_MS = 500
+const TRANSFORMATION_TIMEOUT_MS = 60_000
+
+const TransformationPreview = ({
+  url,
+  width,
+  height,
+  alt,
+  isTransforming,
+  setIsTransforming,
+  onTransformationError,
+}: {
+  url: string
+  width: number
+  height: number
+  alt: string
+  isTransforming: boolean
+  setIsTransforming?: React.Dispatch<React.SetStateAction<boolean>>
+  onTransformationError?: (error: string | null) => void
+}) => {
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+    let objectUrl: string | null = null
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      TRANSFORMATION_TIMEOUT_MS
+    )
+
+    const loadPreview = async () => {
+      try {
+        while (active) {
+          const response = await fetch(url, { signal: controller.signal })
+
+          if (response.status === 423) {
+            await response.body?.cancel()
+            await new Promise((resolve) =>
+              setTimeout(resolve, TRANSFORMATION_POLL_INTERVAL_MS)
+            )
+            continue
+          }
+
+          if (!response.ok) {
+            throw new Error(
+              response.headers.get("x-cld-error") ||
+                `Cloudinary returned HTTP ${response.status}.`
+            )
+          }
+
+          const imageBlob = await response.blob()
+
+          if (!active) return
+
+          objectUrl = URL.createObjectURL(imageBlob)
+          setPreviewSrc(objectUrl)
+          return
+        }
+      } catch (loadError) {
+        if (!active) return
+
+        const message = controller.signal.aborted
+          ? "The transformation took too long. Try again or adjust the settings."
+          : loadError instanceof Error
+            ? loadError.message
+            : "Unable to load the transformed image."
+
+        setError(message)
+        setIsLoading(false)
+        setIsTransforming?.(false)
+        onTransformationError?.(message)
+      } finally {
+        clearTimeout(timeoutId)
+      }
+    }
+
+    void loadPreview()
+
+    return () => {
+      active = false
+      controller.abort()
+      clearTimeout(timeoutId)
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [url, attempt, setIsTransforming, onTransformationError])
+
+  const retryTransformation = () => {
+    setError(null)
+    setPreviewSrc(null)
+    setIsLoading(true)
+    setIsTransforming?.(true)
+    onTransformationError?.(null)
+    setAttempt((currentAttempt) => currentAttempt + 1)
+  }
+
+  return (
+    <>
+      {previewSrc && (
+        <Image
+          src={previewSrc}
+          alt={alt}
+          width={width}
+          height={height}
+          unoptimized
+          className="transformed-image"
+          onLoad={() => {
+            setIsLoading(false)
+            setIsTransforming?.(false)
+          }}
+          onError={() => {
+            const message = "Unable to display the transformed image."
+            setError(message)
+            setIsLoading(false)
+            setIsTransforming?.(false)
+            onTransformationError?.(message)
+          }}
+        />
+      )}
+
+      {(isLoading || isTransforming || error) && (
+        <div className="transforming-loader">
+          {error ? (
+            <>
+              <p className="text-white/80">{error}</p>
+              <button
+                type="button"
+                className="text-white underline"
+                onClick={retryTransformation}
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <>
+              <Image
+                src="/assets/icons/spinner.svg"
+                width={50}
+                height={50}
+                alt="spinner"
+              />
+              <p className="text-white/80">Generating preview...</p>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+const TransformedImage = ({
+  image,
+  type,
+  title,
+  transformationConfig,
+  isTransforming,
+  setIsTransforming,
+  onTransformationError,
+  hasDownload = false,
+}: TransformedImageProps) => {
+  const width = getImageSize(type, image, "width")
+  const height = getImageSize(type, image, "height")
+  const transformationUrl = image?.publicId && transformationConfig
+    ? getFastTransformationUrl({
+        width,
+        height,
+        src: image.publicId,
+        ...transformationConfig,
+      })
+    : null
+
   const downloadHandler = (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     e.preventDefault();
 
-    download(getCldImageUrl({
-      width: image?.width,
-      height: image?.height,
-      src: image?.publicId,
-      ...transformationConfig
-    }), title)
+    if (transformationUrl) download(transformationUrl, title)
   }
 
   return (
@@ -41,38 +207,18 @@ const TransformedImage = ({ image, type, title, transformationConfig, isTransfor
         )}
       </div>
 
-      {image?.publicId && transformationConfig ? (
+      {transformationUrl ? (
         <div className="relative">
-          <CldImage 
-            key={JSON.stringify({
-              publicId: image.publicId,
-              type,
-              transformationConfig,
-            })}
-            width={getImageSize(type, image, "width")}
-            height={getImageSize(type, image, "height")}
-            src={image?.publicId}
+          <TransformationPreview
+            key={transformationUrl}
+            url={transformationUrl}
+            width={width}
+            height={height}
             alt={image.title || "Transformed image"}
-            sizes={"(max-width: 767px) 100vw, 50vw"}
-            placeholder={dataUrl as PlaceholderValue}
-            className="transformed-image"
-            onLoad={() => {
-              setIsTransforming?.(false);
-            }}
-            {...transformationConfig}
+            isTransforming={isTransforming}
+            setIsTransforming={setIsTransforming}
+            onTransformationError={onTransformationError}
           />
-
-          {isTransforming && (
-            <div className="transforming-loader">
-              <Image 
-                src="/assets/icons/spinner.svg"
-                width={50}
-                height={50}
-                alt="spinner"
-              />
-              <p className="text-white/80">Please wait...</p>
-            </div>
-          )}
         </div>
       ): (
         <div className="transformed-placeholder">
